@@ -45,7 +45,9 @@ public enum Rules {
               root: "Library/Caches", age: .untouched,
               // Handled by their own rule, or Apple's without the com.apple prefix.
               excluding: ["ms-playwright", "Cypress", "Homebrew", "CocoaPods", "pnpm",
-                          "CloudKit", "FamilyCircle", "familycircled", "GeoServices"]),
+                          "CloudKit", "FamilyCircle", "familycircled", "GeoServices",
+                          // Hold things that cannot be recreated, or are costly to lose.
+                          "JetBrains", "pypoetry", "llama.cpp"]),
         sweep("logs", "Logs", "Old diagnostic logs.", root: "Library/Logs", age: .untouched),
         sweep("trash", "Trash", "Items you threw away a while ago.", root: ".Trash", age: .inTrash),
     ]

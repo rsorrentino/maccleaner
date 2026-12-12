@@ -136,6 +136,34 @@ final class Recorder: @unchecked Sendable {
         #expect(report.skipped.map(\.reason) == ["uv clean failed: error: Cache is currently in-use"])
     }
 
+    @Test(arguments: [true, false])
+    func keepsDerivedDataWhileXcodeWorks(gui: Bool) async throws {
+        try fixture.file("Library/Developer/Xcode/DerivedData/App-abc/x", age: 8 * day)
+        let xcode = RunningApp(bundleID: "com.apple.dt.Xcode", name: "Xcode")
+        let context = context(running: gui ? [xcode] : [], processes: gui ? [] : ["/usr/bin/xcodebuild -scheme App"])
+        let report = await cleaner(context, rules: [sweep("Library/Developer/Xcode/DerivedData", age: .any)]).clean(level: .strong)
+        #expect(fixture.exists("Library/Developer/Xcode/DerivedData/App-abc/x"))
+        #expect(report.skipped.count == 1)
+    }
+
+    /// Runs the real rule table, so a wrong root or age in it fails here.
+    @Test func builtInRulesDeleteOnlyWhatTheyShould() async throws {
+        let gone = ["Library/Caches/old", "Library/Logs/old", ".npm/_npx/old", ".Trash/old", "Library/Caches/Google/Chrome"]
+        let kept = ["Library/Caches/fresh", "Library/Logs/fresh", ".npm/_npx/fresh", ".Trash/fresh",
+                    "Library/Application Support/App", "Documents/d", ".ollama/models/m",
+                    "Library/Caches/ms-playwright/p", "Library/Caches/JetBrains/LocalHistory",
+                    "Library/Caches/pypoetry/virtualenvs", "Library/Caches/llama.cpp/model",
+                    "Library/Caches/Google2/AndroidStudio2026/x"]
+        for path in gone { try fixture.file("\(path)/f", age: 40 * day) }
+        for path in kept { try fixture.file("\(path)/f", age: path.contains("fresh") ? day : 40 * day) }
+        let cleaner = cleaner(context(installed: false), rules: Rules.all, added: { url in
+            Date(timeIntervalSinceNow: url.lastPathComponent == "fresh" ? -day : -40 * day)
+        })
+        _ = await cleaner.clean(level: .strong)
+        for path in gone { #expect(!fixture.exists("\(path)/f"), "\(path)") }
+        for path in kept { #expect(fixture.exists("\(path)/f"), "\(path)") }
+    }
+
     @Test func unreadableRootIsSkipped() async throws {
         try fixture.file(".Trash/a")
         let trash = fixture.url(".Trash").path

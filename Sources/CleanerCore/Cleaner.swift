@@ -178,6 +178,10 @@ public struct Cleaner: Sendable {
             guard FileManager.default.fileExists(atPath: item.path) else { return [] }
             (root, items, age) = (item.deletingLastPathComponent(), [item], .any)
         case .deleteChildren(let path, let ageRule, let excluding):
+            if path.hasSuffix("Xcode/DerivedData"), isXcodeWorking {
+                skipped.append(Skip(ruleID: rule.id, reason: "Xcode is running, DerivedData kept"))
+                return []
+            }
             root = context.home.appending(path: path)
             guard FileManager.default.fileExists(atPath: root.path) else { return [] }
             guard let children = try? DiskScanner.children(of: root) else {
@@ -203,10 +207,21 @@ public struct Cleaner: Sendable {
                 continue // protected items are simply never offered
             }
             if age != .inTrash, rule.treatment == .auto, isInUse(item, running: running, processes: processes) { continue }
+            if holdsAndroidStudioHistory(item) { continue }
             guard let size = try? DiskScanner.measure(item), isOldEnough(item, age, newestChange: size.newestChange) else { continue }
             result.append(Candidate(ruleID: rule.id, url: item, root: root, bytes: size.bytes))
         }
         return result
+    }
+
+    private var isXcodeWorking: Bool {
+        context.runningApps().contains { $0.bundleID == "com.apple.dt.Xcode" }
+            || context.processCommands().contains { $0.contains("xcodebuild") }
+    }
+
+    /// Android Studio keeps local file history inside its vendor's cache folder.
+    private func holdsAndroidStudioHistory(_ item: URL) -> Bool {
+        ((try? DiskScanner.children(of: item)) ?? []).contains { $0.lastPathComponent.hasPrefix("AndroidStudio") }
     }
 
     private func isOldEnough(_ item: URL, _ age: AgeRule, newestChange: Date) -> Bool {

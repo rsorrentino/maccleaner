@@ -23,11 +23,14 @@ public enum CommandRunner {
         let process = Process()
         process.executableURL = tool
         process.arguments = arguments
-        process.currentDirectoryURL = URL(filePath: "/")
+        // pnpm writes a temp file here to locate its store, so "/" does not work.
+        process.currentDirectoryURL = FileManager.default.homeDirectoryForCurrentUser
         var environment = ProcessInfo.processInfo.environment
         // npm and pnpm are node scripts, so their own folder has to be on the PATH.
         environment["PATH"] = "\(tool.deletingLastPathComponent().path):/opt/homebrew/bin:/usr/bin:/bin"
         environment["HOMEBREW_NO_AUTO_UPDATE"] = "1"
+        // Otherwise `brew cleanup` also uninstalls formulae nothing depends on.
+        environment["HOMEBREW_NO_AUTOREMOVE"] = "1"
         // uv refuses to clean while one of its programs runs. Do not stall the run on that.
         environment["UV_LOCK_TIMEOUT"] = "30"
         process.environment = environment
