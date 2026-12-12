@@ -1,4 +1,5 @@
 import AppKit
+import CleanerCore
 import SwiftUI
 
 struct MenuView: View {
@@ -22,8 +23,12 @@ struct MenuView: View {
         }
         Divider()
         if model.settings.autoEnabled {
-            Button(model.isBusy ? "Cleaning…" : "Clean now") { Task { await model.cleanNow(level: .gentle) } }
-                .disabled(model.isBusy)
+            Text("Next clean: \(model.nextClean.formatted(.relative(presentation: .named)))")
+            Button(model.isBusy ? "Cleaning…" : "Clean now") {
+                let level: Level = model.freeBytes < model.settings.lowSpaceBytes ? .strong : .gentle
+                Task { await model.cleanNow(level: level) }
+            }
+            .disabled(model.isBusy)
         } else {
             Text("Automatic cleaning is off")
             Button("Preview and turn on…") { open("preview") }

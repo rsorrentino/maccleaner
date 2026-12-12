@@ -1,11 +1,13 @@
+import AppKit
 import CleanerCore
-import Foundation
 import Observation
+import ServiceManagement
 
 @MainActor @Observable
 final class AppModel {
     nonisolated static let history = History(file: URL.applicationSupportDirectory.appending(path: "MacCleaner/history.jsonl"))
     private nonisolated static let settingsKey = "settings"
+    private nonisolated static let scheduleKey = "schedule"
 
     nonisolated static func savedSettings() -> Settings {
         UserDefaults.standard.data(forKey: settingsKey)
@@ -13,15 +15,25 @@ final class AppModel {
     }
 
     var settings = AppModel.savedSettings() {
-        didSet { UserDefaults.standard.set(try? JSONEncoder().encode(settings), forKey: Self.settingsKey) }
+        didSet {
+            UserDefaults.standard.set(try? JSONEncoder().encode(settings), forKey: Self.settingsKey)
+            if settings.autoEnabled, !oldValue.autoEnabled { turnedOn() }
+        }
     }
+    var schedule = UserDefaults.standard.data(forKey: AppModel.scheduleKey)
+        .flatMap { try? JSONDecoder().decode(ScheduleState.self, from: $0) } ?? ScheduleState() {
+        didSet { UserDefaults.standard.set(try? JSONEncoder().encode(schedule), forKey: Self.scheduleKey) }
+    }
+    var startsAtLogin = SMAppService.mainApp.status == .enabled
+    var loginError: String?
     var freeBytes: Int64 = 0
     var freedThisWeek: Int64 = 0
     var trashBlocked = false
     var isBusy = false
-    var preview: Preview?
-    var lowSpacePreview: Preview?
+    var preview: CleanerCore.Preview?
+    var lowSpacePreview: CleanerCore.Preview?
     var lastSkipped: [Skip] = []
+    var lastFreed: Int64 = 0
 
     private var cleaner: Cleaner {
         Cleaner(context: .live(), settings: settings, history: Self.history)
@@ -29,10 +41,67 @@ final class AppModel {
 
     init() {
         Task {
+            var lastTick = Date.distantPast
             while !Task.isCancelled {
                 await refresh()
+                if Date().timeIntervalSince(lastTick) >= 15 * 60 {
+                    lastTick = Date()
+                    await tick()
+                }
                 try? await Task.sleep(for: .seconds(60))
             }
+        }
+        Task {
+            for await _ in NSWorkspace.shared.notificationCenter.notifications(named: NSWorkspace.didWakeNotification).map({ _ in () }) {
+                await tick()
+            }
+        }
+    }
+
+    var nextClean: Date {
+        max(Date(), schedule.lastDaily?.addingTimeInterval(86_400) ?? Date())
+    }
+
+    /// Runs whatever is due now.
+    func tick() async {
+        guard !isBusy, let free = try? CleanerContext.live().freeBytes() else { return }
+        let now = Date()
+        switch Scheduler.decide(now: now, freeBytes: free, state: schedule, settings: settings) {
+        case .nothing:
+            break
+        case .daily:
+            schedule.lastDaily = now
+            await cleanNow(level: .gentle)
+        case .lowSpace:
+            schedule.lastDaily = now
+            schedule.lastLowSpace = now
+            await cleanNow(level: .strong)
+            await Notifier.send(title: "Low disk space",
+                                body: "Cleaned \(size(lastFreed)). \(size(freeBytes)) free now.")
+        case .warnOnly:
+            schedule.lastLowSpace = now
+            await Notifier.send(title: "Low disk space",
+                                body: "Only \(size(free)) free. Open MacCleaner to see what can be cleaned.")
+        }
+    }
+
+    func setStartsAtLogin(_ enabled: Bool) {
+        do {
+            if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            loginError = nil
+        } catch {
+            loginError = error.localizedDescription
+        }
+        startsAtLogin = SMAppService.mainApp.status == .enabled
+    }
+
+    private func turnedOn() {
+        schedule.lastLowSpace = nil
+        setStartsAtLogin(true)
+        // The preview may still be closing its own work; tick once it is done.
+        Task {
+            while isBusy { try? await Task.sleep(for: .seconds(1)) }
+            await tick()
         }
     }
 
@@ -63,6 +132,7 @@ final class AppModel {
         defer { isBusy = false }
         let report = await cleaner.clean(level: level)
         lastSkipped = report.skipped
+        lastFreed = report.freedBytes
         await refresh()
     }
 }

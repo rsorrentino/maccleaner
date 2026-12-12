@@ -10,7 +10,9 @@ extension CleanerContext {
             freeBytes: {
                 // Matches `df`: space that is free now, without purgeable files.
                 let values = try URL(filePath: home.path).resourceValues(forKeys: [.volumeAvailableCapacityKey])
-                return Int64(values.volumeAvailableCapacity ?? 0)
+                // Unknown must not read as "0 bytes free" and start a strong clean.
+                guard let free = values.volumeAvailableCapacity else { throw CocoaError(.fileReadUnknown) }
+                return Int64(free)
             },
             findTool: { ToolLocator.find($0, home: home) },
             run: { try await CommandRunner.run($0, $1) },

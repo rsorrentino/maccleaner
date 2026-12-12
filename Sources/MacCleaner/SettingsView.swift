@@ -20,6 +20,10 @@ struct SettingsView: View {
                     value: $model.settings.lowSpaceBytes, in: 5_000_000_000...200_000_000_000, step: 5_000_000_000)
             Stepper("Warn at most every \(model.settings.lowSpaceCooldownHours) hours",
                     value: $model.settings.lowSpaceCooldownHours, in: 1...48)
+            Toggle("Start at login", isOn: Binding(get: { model.startsAtLogin }, set: { model.setStartsAtLogin($0) }))
+            if let error = model.loginError {
+                Text(error).foregroundStyle(.red)
+            }
         }
         .formStyle(.grouped)
         .frame(width: 440)
