@@ -20,6 +20,13 @@ import Testing
         #expect(try DiskScanner.measure(fixture.url("tree/link")).bytes < 1_000_000)
     }
 
+    @Test func measuresPlainFile() throws {
+        try fixture.file("tree/one", bytes: 5000, age: 30 * day)
+        let result = try DiskScanner.measure(fixture.url("tree/one"))
+        #expect(result.bytes >= 5000)
+        #expect(result.newestChange.timeIntervalSinceNow < -29 * day)
+    }
+
     @Test func childrenIncludesHidden() throws {
         try fixture.file("tree/.hidden")
         try fixture.file("tree/shown")

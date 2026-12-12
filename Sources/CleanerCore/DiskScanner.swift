@@ -6,7 +6,7 @@ public struct Measurement: Equatable, Sendable {
 }
 
 public enum DiskScanner {
-    private static let keys: Set<URLResourceKey> = [.totalFileAllocatedSizeKey, .contentModificationDateKey, .isSymbolicLinkKey]
+    private static let keys: Set<URLResourceKey> = [.totalFileAllocatedSizeKey, .contentModificationDateKey, .isSymbolicLinkKey, .isDirectoryKey]
 
     /// Size and most recent change of a whole tree. Symlinks are not followed.
     /// Throws if any part cannot be read, because its age would then be unknown.
@@ -16,7 +16,7 @@ public enum DiskScanner {
         let top = try item.resourceValues(forKeys: keys)
         var bytes = Int64(top.totalFileAllocatedSize ?? 0)
         var newest = top.contentModificationDate ?? .distantFuture
-        guard top.isSymbolicLink != true else { return Measurement(bytes: bytes, newestChange: newest) }
+        guard top.isDirectory == true, top.isSymbolicLink != true else { return Measurement(bytes: bytes, newestChange: newest) }
 
         var failure: Error?
         let walker = FileManager.default.enumerator(at: item, includingPropertiesForKeys: Array(keys), options: []) { _, error in
