@@ -129,6 +129,13 @@ final class Recorder: @unchecked Sendable {
         #expect(ran.all == ["uv clean", "brew clean"])
     }
 
+    @Test func failureReasonShowsWhatTheToolSaid() async {
+        var context = context()
+        context.run = { _, _ in CommandResult(status: 2, output: "waiting\nerror: Cache is currently in-use\n") }
+        let report = await cleaner(context, rules: [tool("uv")]).clean(level: .gentle)
+        #expect(report.skipped.map(\.reason) == ["uv clean failed: error: Cache is currently in-use"])
+    }
+
     @Test func unreadableRootIsSkipped() async throws {
         try fixture.file(".Trash/a")
         let trash = fixture.url(".Trash").path

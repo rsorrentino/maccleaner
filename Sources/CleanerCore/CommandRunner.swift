@@ -28,6 +28,8 @@ public enum CommandRunner {
         // npm and pnpm are node scripts, so their own folder has to be on the PATH.
         environment["PATH"] = "\(tool.deletingLastPathComponent().path):/opt/homebrew/bin:/usr/bin:/bin"
         environment["HOMEBREW_NO_AUTO_UPDATE"] = "1"
+        // uv refuses to clean while one of its programs runs. Do not stall the run on that.
+        environment["UV_LOCK_TIMEOUT"] = "30"
         process.environment = environment
 
         // Output goes to a file so a chatty tool can never block on a full pipe.

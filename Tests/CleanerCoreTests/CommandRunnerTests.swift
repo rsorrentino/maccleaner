@@ -17,6 +17,11 @@ import Testing
         #expect(ContinuousClock.now - start < .seconds(5))
     }
 
+    @Test func limitsHowLongUvWaitsForItsLock() async throws {
+        let result = try await CommandRunner.run(URL(filePath: "/usr/bin/env"), [])
+        #expect(result.output.contains("UV_LOCK_TIMEOUT=30\n"))
+    }
+
     @Test func largeOutputDoesNotDeadlock() async throws {
         let result = try await CommandRunner.run(URL(filePath: "/usr/bin/seq"), ["200000"], timeout: .seconds(30))
         #expect(result.status == 0)

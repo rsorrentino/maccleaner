@@ -150,7 +150,8 @@ public struct Cleaner: Sendable {
         do {
             let result = try await context.run(tool, arguments)
             guard result.status == 0 else {
-                report.skipped.append(Skip(ruleID: rule.id, reason: "\(line) failed with status \(result.status)"))
+                let said = result.output.split(separator: "\n").last.map(String.init) ?? "status \(result.status)"
+                report.skipped.append(Skip(ruleID: rule.id, reason: "\(line) failed: \(said)"))
                 return
             }
             let after = try? context.freeBytes()
