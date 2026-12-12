@@ -21,6 +21,9 @@ struct MenuView: View {
                 }
             }
         }
+        if !model.pending.isEmpty {
+            Button("Needs your OK (\(model.pending.count))…") { open("review") }
+        }
         Divider()
         if model.settings.autoEnabled {
             Text("Next clean: \(model.nextClean.formatted(.relative(presentation: .named)))")

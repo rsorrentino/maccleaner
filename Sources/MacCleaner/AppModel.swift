@@ -34,6 +34,8 @@ final class AppModel {
     var lowSpacePreview: CleanerCore.Preview?
     var lastSkipped: [Skip] = []
     var lastFreed: Int64 = 0
+    var pending: [Candidate] = []
+    var removalProblems: [Skip] = []
 
     private var cleaner: Cleaner {
         Cleaner(context: .live(), settings: settings, history: Self.history)
@@ -44,6 +46,7 @@ final class AppModel {
             var lastTick = Date.distantPast
             while !Task.isCancelled {
                 await refresh()
+                if lastTick == .distantPast { await refreshPending() }
                 if Date().timeIntervalSince(lastTick) >= 15 * 60 {
                     lastTick = Date()
                     await tick()
@@ -72,6 +75,7 @@ final class AppModel {
         case .daily:
             schedule.lastDaily = now
             await cleanNow(level: .gentle)
+            await refreshPending()
         case .lowSpace:
             schedule.lastDaily = now
             schedule.lastLowSpace = now
@@ -83,6 +87,22 @@ final class AppModel {
             await Notifier.send(title: "Low disk space",
                                 body: "Only \(size(free)) free. Open MacCleaner to see what can be cleaned.")
         }
+    }
+
+    func refreshPending() async {
+        pending = await Self.findPending(cleaner)
+    }
+
+    nonisolated static func findPending(_ cleaner: Cleaner) async -> [Candidate] {
+        await cleaner.pending() + LeftoverFinder.live().find()
+    }
+
+    func remove(_ items: [Candidate]) async {
+        guard !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
+        removalProblems = await cleaner.removeApproved(items).skipped
+        await refreshPending()
     }
 
     func setStartsAtLogin(_ enabled: Bool) {

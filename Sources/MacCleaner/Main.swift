@@ -32,7 +32,7 @@ enum Main {
             }
         }
         print("== NEEDS OK")
-        for item in await cleaner.pending() {
+        for item in await AppModel.findPending(cleaner) {
             print("ask  \(size(item.bytes))\t\(item.url.path)")
         }
     }

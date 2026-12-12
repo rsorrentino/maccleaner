@@ -14,6 +14,9 @@ struct MacCleanerApp: App {
         Window("Preview", id: "preview") { PreviewView(model: model) }
             .defaultLaunchBehavior(.suppressed)
             .restorationBehavior(.disabled)
+        Window("Needs your OK", id: "review") { ReviewView(model: model) }
+            .defaultLaunchBehavior(.suppressed)
+            .restorationBehavior(.disabled)
         Window("History", id: "history") { HistoryView() }
             .defaultLaunchBehavior(.suppressed)
             .restorationBehavior(.disabled)
