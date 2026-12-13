@@ -1,3 +1,5 @@
+<img src="docs/images/icon.png" width="128" alt="MacCleaner icon">
+
 # MacCleaner
 
 A macOS menu bar app that clears recreatable clutter, mostly developer caches, and warns when disk space runs low.

@@ -7,7 +7,8 @@ cd "$(dirname "$0")/.."
 swift build -c release
 app=dist/MacCleaner.app
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp assets/AppIcon.icns "$app/Contents/Resources/"
 cp "$(swift build -c release --show-bin-path)/MacCleaner" "$app/Contents/MacOS/"
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -15,6 +16,7 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <plist version="1.0"><dict>
   <key>CFBundleIdentifier</key><string>local.maccleaner</string>
   <key>CFBundleName</key><string>MacCleaner</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundleExecutable</key><string>MacCleaner</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>1.0</string>
