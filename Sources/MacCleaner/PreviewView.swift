@@ -34,8 +34,9 @@ struct PreviewView: View {
                     }
                     if !preview.skipped.isEmpty {
                         Section("Skipped") {
-                            ForEach(Array(preview.skipped.enumerated()), id: \.offset) { _, skip in
-                                row(skip.ruleID, skip.reason)
+                            // Negative ids: the commands above already use 0, 1, 2… in this list.
+                            ForEach(preview.skipped.indices.map { -1 - $0 }, id: \.self) { key in
+                                row(preview.skipped[-1 - key].ruleID, preview.skipped[-1 - key].reason)
                             }
                         }
                     }

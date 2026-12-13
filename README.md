@@ -4,6 +4,22 @@ A macOS menu bar app that clears recreatable clutter, mostly developer caches, a
 
 > **It deletes files.** Check the preview before turning automatic cleaning on. No warranty, see [LICENSE](LICENSE).
 
+## Screenshots
+
+Demo data.
+
+**Preview**, before anything is deleted:
+
+<img src="docs/images/preview.png" width="640" alt="Preview of the commands, files and skipped items of a daily clean">
+
+**Needs your OK**:
+
+<img src="docs/images/review.png" width="640" alt="List of downloads and leftovers waiting for approval">
+
+**History** and **Settings**:
+
+<img src="docs/images/history.png" width="480" alt="History of cleaned items"> <img src="docs/images/settings.png" width="330" alt="Settings window">
+
 ## Install
 
 Needs macOS 15 or later and Xcode with Swift 6.
