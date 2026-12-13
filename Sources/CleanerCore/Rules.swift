@@ -47,8 +47,12 @@ public enum Rules {
               excluding: ["ms-playwright", "Cypress", "Homebrew", "CocoaPods", "pnpm",
                           "CloudKit", "FamilyCircle", "familycircled", "GeoServices",
                           // Hold things that cannot be recreated, or are costly to lose.
-                          "JetBrains", "pypoetry", "llama.cpp"]),
-        sweep("logs", "Logs", "Old diagnostic logs.", root: "Library/Logs", age: .untouched),
+                          "JetBrains", "pypoetry", "llama.cpp",
+                          "Animoji", "GameKit", "askpermissiond", "AMSDataMigratorTool", "mbuseragent",
+                          "JetPackCache", "PassKit"]),
+        sweep("logs", "Logs", "Old diagnostic logs.", root: "Library/Logs", age: .untouched,
+              excluding: ["Assistant", "Baseband", "SiriTTSService", "PrivacyPreservingMeasurement",
+                          "PhotosUpgrade.aapbz", "DiscRecording.log", "fsck_hfs.log"]),
         sweep("trash", "Trash", "Items you threw away a while ago.", root: ".Trash", age: .inTrash),
     ]
 

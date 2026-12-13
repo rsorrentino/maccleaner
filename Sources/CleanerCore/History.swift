@@ -35,7 +35,14 @@ public struct History: Sendable {
         }
         let handle = try FileHandle(forWritingTo: file)
         defer { try? handle.close() }
-        try handle.seekToEnd()
+        let end = try handle.seekToEnd()
+        // A write cut off by a full disk leaves no newline; do not append onto it.
+        if end > 0 {
+            let reader = try FileHandle(forReadingFrom: file)
+            defer { try? reader.close() }
+            try reader.seek(toOffset: end - 1)
+            if try reader.read(upToCount: 1) != Data([0x0A]) { line.insert(0x0A, at: 0) }
+        }
         try handle.write(contentsOf: line)
     }
 

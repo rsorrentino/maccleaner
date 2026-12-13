@@ -108,7 +108,10 @@ public struct Cleaner: Sendable {
                 } else {
                     // Looked up now, never taken from an earlier preview.
                     for item in candidates(rule, action, skipped: &report.skipped) {
+                        // Measuring takes a while; something may have started since.
+                        if isProtectedByUse(item, rule: rule) { continue }
                         do {
+                            try SafetyGuard(home: context.home).validate(item.url, inside: item.root)
                             try FileManager.default.removeItem(at: item.url)
                             report.deleted += 1
                             log(rule.id, item.url.path, item.bytes)
@@ -146,10 +149,18 @@ public struct Cleaner: Sendable {
             report.skipped.append(Skip(ruleID: rule.id, reason: "\(name) is not installed"))
             return
         }
+        if name == "uv" {
+            let cache = context.home.appending(path: ".cache/uv/").path
+            if context.processCommands()?.contains(where: { $0.contains(cache) }) != false {
+                report.skipped.append(Skip(ruleID: rule.id, reason: "programs from the uv cache are running"))
+                return
+            }
+        }
         let before = try? context.freeBytes()
         do {
             let result = try await context.run(tool, arguments)
             guard result.status == 0 else {
+                log(rule.id, "failed: \(line)", 0)
                 let said = result.output.split(separator: "\n").last.map(String.init) ?? "status \(result.status)"
                 report.skipped.append(Skip(ruleID: rule.id, reason: "\(line) failed: \(said)"))
                 return
@@ -157,6 +168,7 @@ public struct Cleaner: Sendable {
             let after = try? context.freeBytes()
             log(rule.id, line, max(0, (after ?? 0) - (before ?? after ?? 0)))
         } catch {
+            log(rule.id, "failed: \(line)", 0)
             report.skipped.append(Skip(ruleID: rule.id, reason: "\(line) did not finish"))
         }
     }
@@ -196,6 +208,10 @@ public struct Cleaner: Sendable {
         let guardian = SafetyGuard(home: context.home)
         let running = context.runningApps()
         let processes = context.processCommands()
+        if processes == nil, rule.treatment == .auto, age != .inTrash {
+            skipped.append(Skip(ruleID: rule.id, reason: "cannot tell what is running"))
+            return []
+        }
         var result: [Candidate] = []
         for item in items {
             do {
@@ -206,7 +222,7 @@ public struct Cleaner: Sendable {
             } catch {
                 continue // protected items are simply never offered
             }
-            if age != .inTrash, rule.treatment == .auto, isInUse(item, running: running, processes: processes) { continue }
+            if age != .inTrash, rule.treatment == .auto, isInUse(item, running: running, processes: processes ?? []) { continue }
             if holdsAndroidStudioHistory(item) { continue }
             guard let size = try? DiskScanner.measure(item), isOldEnough(item, age, newestChange: size.newestChange) else { continue }
             result.append(Candidate(ruleID: rule.id, url: item, root: root, bytes: size.bytes))
@@ -214,9 +230,16 @@ public struct Cleaner: Sendable {
         return result
     }
 
+    private func isProtectedByUse(_ item: Candidate, rule: Rule) -> Bool {
+        if item.root.lastPathComponent == ".Trash" { return false }
+        if item.root.lastPathComponent == "DerivedData", isXcodeWorking { return true }
+        guard let processes = context.processCommands() else { return true }
+        return isInUse(item.url, running: context.runningApps(), processes: processes)
+    }
+
     private var isXcodeWorking: Bool {
         context.runningApps().contains { $0.bundleID == "com.apple.dt.Xcode" }
-            || context.processCommands().contains { $0.contains("xcodebuild") }
+            || context.processCommands()?.contains { $0.contains("xcodebuild") } != false
     }
 
     /// Android Studio keeps local file history inside its vendor's cache folder.

@@ -26,7 +26,8 @@ final class AppModel {
     }
     var startsAtLogin = SMAppService.mainApp.status == .enabled
     var loginError: String?
-    var freeBytes: Int64 = 0
+    var freeBytes: Int64?
+    var isLow: Bool { freeBytes.map { $0 < settings.lowSpaceBytes } ?? false }
     var freedThisWeek: Int64 = 0
     var trashBlocked = false
     var isBusy = false
@@ -61,6 +62,8 @@ final class AppModel {
         }
     }
 
+    var freeText: String { freeBytes.map(size) ?? "—" }
+
     var nextClean: Date {
         max(Date(), schedule.lastDaily?.addingTimeInterval(86_400) ?? Date())
     }
@@ -81,7 +84,7 @@ final class AppModel {
             schedule.lastLowSpace = now
             await cleanNow(level: .strong)
             await Notifier.send(title: "Low disk space",
-                                body: "Cleaned \(size(lastFreed)). \(size(freeBytes)) free now.")
+                                body: "Cleaned \(size(lastFreed)). \(freeText) free now.")
         case .warnOnly:
             schedule.lastLowSpace = now
             await Notifier.send(title: "Low disk space",
@@ -98,7 +101,8 @@ final class AppModel {
     }
 
     func remove(_ items: [Candidate]) async {
-        guard !isBusy else { return }
+        // Wait for a background clean instead of dropping what was confirmed.
+        while isBusy { try? await Task.sleep(for: .seconds(1)) }
         isBusy = true
         defer { isBusy = false }
         removalProblems = await cleaner.removeApproved(items).skipped
@@ -127,7 +131,7 @@ final class AppModel {
 
     func refresh() async {
         let context = CleanerContext.live()
-        freeBytes = (try? context.freeBytes()) ?? 0
+        freeBytes = try? context.freeBytes()
         freedThisWeek = (try? Self.history.freed(since: Date(timeIntervalSinceNow: -7 * 86_400))) ?? 0
         do {
             _ = try FileManager.default.contentsOfDirectory(atPath: context.home.appending(path: ".Trash").path)

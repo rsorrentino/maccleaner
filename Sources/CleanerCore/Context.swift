@@ -28,7 +28,8 @@ public struct CleanerContext: Sendable {
     public var findTool: @Sendable (String) -> URL?
     public var run: @Sendable (URL, [String]) async throws -> CommandResult
     public var runningApps: @Sendable () -> [RunningApp]
-    public var processCommands: @Sendable () -> [String]
+    /// nil when the list cannot be read, so nothing can be called unused.
+    public var processCommands: @Sendable () -> [String]?
 
     public init(home: URL,
                 now: @escaping @Sendable () -> Date,
@@ -36,7 +37,7 @@ public struct CleanerContext: Sendable {
                 findTool: @escaping @Sendable (String) -> URL?,
                 run: @escaping @Sendable (URL, [String]) async throws -> CommandResult,
                 runningApps: @escaping @Sendable () -> [RunningApp],
-                processCommands: @escaping @Sendable () -> [String]) {
+                processCommands: @escaping @Sendable () -> [String]?) {
         self.home = home
         self.now = now
         self.freeBytes = freeBytes

@@ -12,12 +12,12 @@
 - Task 5: Ruling: "Clean now" runs the strong clean when already below the threshold, and unreadable free space skips the tick — spec low-space behavior — none significant.
 - Task 6: Ruling: end-to-end "turn on and clean" is left to the user — it deletes real files and the spec makes turning it on their decision — the real run is unverified until they do it.
 - Final: fixed brew autoremove, DerivedData while Xcode runs, unrecreatable caches, pnpm working folder, untested rule table — new tests RED→GREEN, suite 49/49
-- Final: minor (deferred): uv has no process check of its own (relies on uv's lock)
-- Final: minor (deferred): in-use check fails open if ps fails; checked once, not right before each delete
-- Final: minor (deferred): a cut-off history line swallows the next entry; failed commands are not logged
-- Final: minor (deferred): a timed-out tool's child processes keep running; no test for a tool ignoring SIGTERM
-- Final: minor (deferred): unknown free space makes "Clean now" run the strong clean
-- Final: minor (deferred): "Move to Trash" is silently dropped if a clean starts during the dialog; no running-app warning
-- Final: minor (deferred): turning on below the threshold runs the strong clean; preview opens on the Daily tab
-- Final: minor (deferred): some Apple caches without the com.apple prefix are cleaned
-- Final: minor (deferred): build script does not quit the running app; pod runs without a UTF-8 locale
+
+## Fixed afterwards
+All earlier deferred items are fixed and tested (57 tests).
+
+## Still true
+- The uv cache is not cleaned while programs run from it.
+- A folder that fails to delete part-way is not logged.
+- The app has no signing certificate, so Full Disk Access resets after each rebuild.
+- No end-to-end real clean has been verified.

@@ -27,8 +27,9 @@ extension CleanerContext {
                 ps.executableURL = URL(filePath: "/bin/ps")
                 ps.arguments = ["-axww", "-o", "command="]
                 ps.standardOutput = pipe
-                guard (try? ps.run()) != nil, let data = try? pipe.fileHandleForReading.readToEnd() else { return [] }
+                guard (try? ps.run()) != nil, let data = try? pipe.fileHandleForReading.readToEnd() else { return nil }
                 ps.waitUntilExit()
+                guard ps.terminationStatus == 0, !data.isEmpty else { return nil }
                 return String(decoding: data, as: UTF8.self).split(separator: "\n").map(String.init)
             })
     }

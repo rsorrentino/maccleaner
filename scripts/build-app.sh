@@ -24,6 +24,8 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 </dict></plist>
 PLIST
 codesign --force --sign "${SIGN_IDENTITY:--}" "$app"
+# Quit the old copy, or it would keep running after being replaced.
+pkill -f "$HOME/Applications/MacCleaner.app/Contents/MacOS/MacCleaner" || true
 mkdir -p "$HOME/Applications"
 rm -rf "$HOME/Applications/MacCleaner.app"
 cp -R "$app" "$HOME/Applications/"

@@ -54,7 +54,7 @@ struct ReviewView: View {
                 Task { await model.remove(items) }
             }
         } message: {
-            Text("Space is freed when the Trash is emptied. With automatic cleaning on, MacCleaner deletes them for good after \(model.settings.trashAgeDays) days.")
+            Text("Quit any app that uses these first. Space is freed when the Trash is emptied. With automatic cleaning on, MacCleaner deletes them for good after \(model.settings.trashAgeDays) days.")
         }
     }
 

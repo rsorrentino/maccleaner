@@ -7,7 +7,7 @@ struct MenuView: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Text("\(size(model.freeBytes)) free")
+        Text("\(model.freeText) free")
         Text("Freed this week: \(size(model.freedThisWeek))")
         if model.trashBlocked {
             Button("Trash skipped: grant Full Disk Access…") {
@@ -28,7 +28,7 @@ struct MenuView: View {
         if model.settings.autoEnabled {
             Text("Next clean: \(model.nextClean.formatted(.relative(presentation: .named)))")
             Button(model.isBusy ? "Cleaning…" : "Clean now") {
-                let level: Level = model.freeBytes < model.settings.lowSpaceBytes ? .strong : .gentle
+                let level: Level = model.isLow ? .strong : .gentle
                 Task { await model.cleanNow(level: level) }
             }
             .disabled(model.isBusy)

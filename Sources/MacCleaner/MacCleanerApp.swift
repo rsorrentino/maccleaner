@@ -8,7 +8,7 @@ struct MacCleanerApp: App {
             MenuView(model: model)
         } label: {
             Image(systemName: "paintbrush")
-            Text(size(model.freeBytes))
+            Text(model.freeText)
         }
 
         Window("Preview", id: "preview") { PreviewView(model: model) }

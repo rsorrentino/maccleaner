@@ -164,6 +164,50 @@ final class Recorder: @unchecked Sendable {
         for path in kept { #expect(fixture.exists("\(path)/f"), "\(path)") }
     }
 
+    @Test func unknownProcessListDeletesNothing() async throws {
+        try fixture.file("Library/Caches/old/a", age: 8 * day)
+        var context = context()
+        context.processCommands = { nil }
+        _ = await cleaner(context, rules: [sweep()]).clean(level: .gentle)
+        #expect(fixture.exists("Library/Caches/old/a"))
+    }
+
+    @Test func checksAgainRightBeforeDeleting() async throws {
+        try fixture.file("Library/Caches/old/a", age: 8 * day)
+        let calls = Recorder()
+        let path = fixture.url("Library/Caches/old").path
+        var context = context()
+        context.processCommands = { calls.add("x"); return calls.all.count > 1 ? ["node \(path)/a"] : [] }
+        _ = await cleaner(context, rules: [sweep()]).clean(level: .gentle)
+        #expect(fixture.exists("Library/Caches/old/a"))
+    }
+
+    @Test func uvIsLeftAloneWhileItsProgramsRun() async {
+        let running = fixture.url(".cache/uv/archive-v0/x/bin/python").path
+        let report = await cleaner(context(processes: [running]), rules: [tool("uv")]).clean(level: .strong)
+        #expect(ran.all.isEmpty)
+        #expect(report.skipped.map(\.ruleID) == ["uv"])
+    }
+
+    @Test func failedCommandsAreLogged() async throws {
+        _ = await cleaner(context(status: 1), rules: [tool("brew")]).clean(level: .gentle)
+        #expect(try History(file: fixture.url("history.jsonl")).entries().map(\.path) == ["failed: brew clean"])
+    }
+
+    @Test func cutOffHistoryLineDoesNotSwallowTheNext() throws {
+        let file = try fixture.file("history.jsonl", bytes: 3)
+        let entry = HistoryEntry(date: Date(timeIntervalSince1970: 1), ruleID: "a", path: "p", bytes: 1)
+        try History(file: file).append(entry)
+        #expect(try History(file: file).entries() == [entry])
+    }
+
+    @Test func appleItemsWithoutPrefixAreKept() async throws {
+        let paths = ["Library/Caches/GameKit/a", "Library/Caches/Animoji/a", "Library/Logs/Baseband/a", "Library/Logs/fsck_hfs.log"]
+        for path in paths { try fixture.file(path, age: 40 * day) }
+        _ = await cleaner(context(installed: false), rules: Rules.all).clean(level: .strong)
+        for path in paths { #expect(fixture.exists(path), "\(path)") }
+    }
+
     @Test func unreadableRootIsSkipped() async throws {
         try fixture.file(".Trash/a")
         let trash = fixture.url(".Trash").path

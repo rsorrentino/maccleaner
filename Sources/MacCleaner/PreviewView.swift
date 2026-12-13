@@ -14,6 +14,11 @@ struct PreviewView: View {
             .pickerStyle(.segmented)
             .labelsHidden()
 
+            if model.isLow, !model.settings.autoEnabled {
+                Text("Space is low now, so turning on runs the \"When space is low\" list right away.")
+                    .foregroundStyle(.orange)
+            }
+
             if let preview = level == .gentle ? model.preview : model.lowSpacePreview {
                 List {
                     Section("Commands") {
@@ -52,7 +57,11 @@ struct PreviewView: View {
         }
         .padding()
         .frame(minWidth: 640, minHeight: 420)
-        .task { await model.showPreview() }
+        .task {
+            await model.refresh()
+            if model.isLow { level = .strong }
+            await model.showPreview()
+        }
     }
 
     private func row(_ title: String, _ detail: String) -> some View {

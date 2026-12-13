@@ -32,6 +32,23 @@ import Testing
         #expect(result.output != "/\n")
     }
 
+    @Test func timeoutStopsChildrenThatIgnoreTerm() async throws {
+        let file = FileManager.default.temporaryDirectory.appending(path: "mc-pid-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let script = "trap '' TERM; sleep 37 & echo $! > '\(file.path)'; wait"
+        await #expect(throws: CommandTimeout.self) {
+            try await CommandRunner.run(URL(filePath: "/bin/sh"), ["-c", script], timeout: .seconds(1))
+        }
+        let child = try #require(pid_t(String(contentsOf: file, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)))
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(kill(child, 0) == -1)
+    }
+
+    @Test func toolsGetAUTF8Locale() async throws {
+        let result = try await CommandRunner.run(URL(filePath: "/usr/bin/env"), [])
+        #expect(result.output.contains("LANG=en_US.UTF-8\n"))
+    }
+
     @Test func largeOutputDoesNotDeadlock() async throws {
         let result = try await CommandRunner.run(URL(filePath: "/usr/bin/seq"), ["200000"], timeout: .seconds(30))
         #expect(result.status == 0)

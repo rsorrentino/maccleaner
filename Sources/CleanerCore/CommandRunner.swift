@@ -29,6 +29,7 @@ public enum CommandRunner {
         // npm and pnpm are node scripts, so their own folder has to be on the PATH.
         environment["PATH"] = "\(tool.deletingLastPathComponent().path):/opt/homebrew/bin:/usr/bin:/bin"
         environment["HOMEBREW_NO_AUTO_UPDATE"] = "1"
+        environment["LANG"] = "en_US.UTF-8" // CocoaPods needs it.
         // Otherwise `brew cleanup` also uninstalls formulae nothing depends on.
         environment["HOMEBREW_NO_AUTOREMOVE"] = "1"
         // uv refuses to clean while one of its programs runs. Do not stall the run on that.
@@ -51,13 +52,22 @@ public enum CommandRunner {
         let deadline = ContinuousClock.now + timeout
         while process.isRunning {
             if ContinuousClock.now >= deadline {
-                process.terminate()
-                try await Task.sleep(for: .seconds(1))
+                // Listed first: once the parent exits, its children can no longer be found.
+                let family = [process.processIdentifier] + descendants(of: process.processIdentifier)
+                for pid in family { kill(pid, SIGTERM) }
+                try? await Task.sleep(for: .seconds(1))
+                for pid in family { kill(pid, SIGKILL) }
                 throw CommandTimeout()
             }
             try await Task.sleep(for: .milliseconds(50))
         }
         let output = (try? String(decoding: Data(contentsOf: log), as: UTF8.self)) ?? ""
         return CommandResult(status: process.terminationStatus, output: output)
+    }
+
+    private static func descendants(of parent: pid_t) -> [pid_t] {
+        var children = [pid_t](repeating: 0, count: 256)
+        _ = proc_listchildpids(parent, &children, Int32(children.count * MemoryLayout<pid_t>.size))
+        return children.filter { $0 > 0 }.flatMap { [$0] + descendants(of: $0) }
     }
 }
